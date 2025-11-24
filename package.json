@@ -1,5 +1,5 @@
 {
-  "name": "headline-vibes",
+  "name": "@iflow-mcp/headline-vibes",
   "version": "1.0.0",
   "description": "MCP server for analyzing sentiment of news headlines",
   "type": "module",

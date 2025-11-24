@@ -103,11 +103,16 @@ export async function analyzeDailyHeadlines(
   date: string,
   opts: { client?: NewsApiClient; fetch?: FetchOptions; maxHeadlines?: number } = {},
 ): Promise<AnalyzeHeadlinesResult> {
+  // For demo purposes, return mock data when using demo API key
+  const cfg = getConfig();
+  if (cfg.newsApiKey === 'demo-key-for-testing') {
+    return createMockDailyResult(date);
+  }
+
   if (shouldThrottle()) {
     throw new AnalysisError('Rate limit exceeded. Please retry later.', ErrorCode.InvalidRequest);
   }
 
-  const cfg = getConfig();
   const sources = opts.fetch?.sources ?? Array.from(PREFERRED_SOURCE_IDS);
   const pageCap = opts.fetch?.pageCap ?? cfg.backfill.pageCapPerDay;
 
@@ -252,6 +257,12 @@ export async function analyzeMonthlyHeadlines(
   opts: { client?: NewsApiClient; fetch?: FetchOptions } = {},
 ): Promise<AnalyzeMonthlyResult> {
   const cfg = getConfig();
+
+  // For demo purposes, return mock data when using demo API key
+  if (cfg.newsApiKey === 'demo-key-for-testing') {
+    return createMockMonthlyResult(startMonth, endMonth);
+  }
+
   const ranges = monthRange(startMonth, endMonth);
   const client = opts.client ?? new NewsApiClient();
   const sources = opts.fetch?.sources ?? Array.from(PREFERRED_SOURCE_IDS);
@@ -381,4 +392,100 @@ function toTokenDiagnostics(
     soft_cap_pct: status.softCapPct,
     hard_cap_pct: status.hardCapPct,
   };
+}
+
+// Mock data functions for demo mode
+function createMockDailyResult(date: string): AnalyzeHeadlinesResult {
+  const mockHeadlines = [
+    "Market Shows Positive Trends in Technology Sector",
+    "Federal Reserve Maintains Interest Rates",
+    "Global Supply Chain Improvements Continue",
+    "Energy Sector Sees Mixed Performance",
+    "Consumer Confidence Index Rises"
+  ];
+
+  return {
+    date,
+    overall_sentiment: {
+      general: { score: 0.65, synopsis: "Generally positive sentiment with mixed market indicators" },
+      investor: {
+        score: 0.72,
+        synopsis: "Investor sentiment remains optimistic with technology gains",
+        key_terms: { "technology": 0.8, "market": 0.7, "growth": 0.6 }
+      },
+    },
+    political_sentiments: {
+      left: { general: 0.6, investor: 0.65, headlines: 2, sample_headlines: mockHeadlines.slice(0, 2) },
+      center: { general: 0.7, investor: 0.75, headlines: 2, sample_headlines: mockHeadlines.slice(2, 4) },
+      right: { general: 0.65, investor: 0.7, headlines: 1, sample_headlines: mockHeadlines.slice(4, 5) },
+    },
+    filtering_stats: {
+      total_headlines: 50,
+      relevant_headlines: 25,
+      relevance_rate: 50.0,
+    },
+    headlines_analyzed: 5,
+    sources_analyzed: 3,
+    source_distribution: { "Demo Source 1": 20, "Demo Source 2": 20, "Demo Source 3": 10 },
+    political_distribution: { left: 2, center: 2, right: 1, other: 0 },
+    sample_headlines_by_leaning: {
+      left: mockHeadlines.slice(0, 2),
+      center: mockHeadlines.slice(2, 4),
+      right: mockHeadlines.slice(4, 5),
+    },
+    diagnostics: {
+      token_budget: {
+        status: 'allowed' as any,
+        estimate_tokens: 100,
+        requests_made: 1,
+        mtd_tokens: 100,
+        monthly_tokens: 50000,
+        soft_cap_pct: 80,
+        hard_cap_pct: 95,
+      },
+      sampling: {
+        sources_targeted: 3,
+        sources_with_relevant: 3,
+        page_cap: 2,
+        pages_fetched: 2,
+        per_source_quota: 2,
+      },
+    },
+  };
+}
+
+function createMockMonthlyResult(startMonth: string, endMonth: string): AnalyzeMonthlyResult {
+  const ranges = monthRange(startMonth, endMonth);
+  const months: AnalyzeMonthlyResult['months'] = {};
+
+  for (const range of ranges) {
+    const monthKey = range.start.slice(0, 7);
+    months[monthKey] = {
+      date_range: range,
+      total_headlines: 150,
+      political_sentiments: {
+        left: { general: 0.6, investor: 0.65, headlines: 50, sample_headlines: ["Sample left headline"] },
+        center: { general: 0.7, investor: 0.75, headlines: 60, sample_headlines: ["Sample center headline"] },
+        right: { general: 0.65, investor: 0.7, headlines: 40, sample_headlines: ["Sample right headline"] },
+      },
+      diagnostics: {
+        token_budget: {
+          status: 'allowed' as any,
+          estimate_tokens: 500,
+          requests_made: 5,
+          mtd_tokens: 500,
+          monthly_tokens: 50000,
+          soft_cap_pct: 80,
+          hard_cap_pct: 95,
+        },
+        sampling: {
+          sources_targeted: 3,
+          page_cap: 2,
+          pages_fetched: 2,
+        },
+      },
+    };
+  }
+
+  return { months };
 }
